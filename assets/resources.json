@@ -1,0 +1,17 @@
+{
+  "repository": "altunenes/parakeet-rs",
+  "revision": "e1edd6c413893ddcb0f188ef3980c5f25c30897e",
+  "folder": "nemotron-labs-unified-asr-0.6b",
+  "files": [
+    {"name":"decoder_joint.onnx","size":51578226,"sha256":"da1e234ca1908dcce10e01f3cd5a4bab28583fe558d39a980a2f606240fd614c"},
+    {"name":"tokenizer.model","size":296524,"sha256":"f910aa78502daf04410654c3211180e6f83aafd6ef23a38739f25b6568421ba7"}
+  ],
+  "sources": [
+    {"name":"encoder.onnx","size":4176628,"sha256":"3e985eef88699f66f34ff67decaa0136e3915f58d79dcc209240a6a8f9e23cf9"},
+    {"name":"encoder.onnx.data","size":2495885312,"sha256":"ba6d0f46f2a4572c86503cfff437d935a3e0d9d759add4681f2f41984ae35510"}
+  ],
+  "converted": [
+    {"name":"encoder.int8.onnx","size":5806788,"sha256":"2c6a6d1300aefd983a82b0b64e57db7eec4424aa45e909c1e28d4f15c4abffc5"},
+    {"name":"encoder.int8.onnx.data","size":658018304,"sha256":"7b1e48ac844799672fc9446df732379ffba8132fd5701890fbe6177c78df9a34"}
+  ]
+}

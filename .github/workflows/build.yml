@@ -1,0 +1,98 @@
+# Tests Dictate and builds its packages for Ubuntu and Windows. A tag v1.2.3 also
+# publishes them as a GitHub release; the tag's message has the release notes.
+# The /release skill makes that tag.
+name: build
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+    paths-ignore: ["**.md"] # GitHub ignores this for tags.
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref_type != 'tag' }}
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        # The oldest supported Ubuntu: the packages need at least its glibc.
+        os: [ubuntu-24.04, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy, rustfmt
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: |
+            .
+            engine
+          # ort-sys links ONNX Runtime from its own download folder.
+          cache-directories: |
+            ~/.cache/ort.pyke.io
+            ~/AppData/Local/ort.pyke.io
+          cache-on-failure: true
+      - name: Version from the tag
+        if: github.ref_type == 'tag'
+        shell: bash
+        run: |
+          [[ "$GITHUB_REF_NAME" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "Not a version: $GITHUB_REF_NAME"; exit 1; }
+          echo "DICTATE_BUILD_VERSION=${GITHUB_REF_NAME#v}" >> "$GITHUB_ENV"
+      - name: Format
+        if: runner.os == 'Linux'
+        run: |
+          cargo fmt --check
+          cargo fmt --check --manifest-path engine/Cargo.toml
+      - name: Keyboard layouts for the tests
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y libxkbcommon0 libx11-data
+      - run: cargo clippy --locked --all-targets -- -D warnings
+      - run: cargo test --locked
+      - run: cargo clippy --locked --all-targets --manifest-path engine/Cargo.toml -- -D warnings
+      - run: cargo test --locked --manifest-path engine/Cargo.toml
+      - name: Package (Ubuntu)
+        if: runner.os == 'Linux'
+        run: |
+          bash tests/build.sh
+          scripts/build.sh
+      - name: Package (Windows)
+        if: runner.os == 'Windows'
+        shell: powershell
+        run: |
+          .\tests\build.ps1
+          .\scripts\build.ps1
+      - uses: actions/upload-artifact@v7
+        with:
+          name: dictate-${{ runner.os }}
+          path: releases/*
+          if-no-files-found: error
+          retention-days: 7
+
+  release:
+    if: github.ref_type == 'tag'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          path: packages
+          merge-multiple: true
+      - name: Publish
+        run: |
+          # The checkout can leave out the message of the tag.
+          git fetch --force origin "refs/tags/$GITHUB_REF_NAME:refs/tags/$GITHUB_REF_NAME"
+          git tag -l --format='%(contents:body)' "$GITHUB_REF_NAME" > notes.md
+          gh release create "$GITHUB_REF_NAME" packages/* --verify-tag --title "Dictate ${GITHUB_REF_NAME#v}" --notes-file notes.md

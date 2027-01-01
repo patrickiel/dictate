@@ -1,0 +1,7 @@
+# Dictate: let the active desktop user read keyboards and pointers (to detect
+# Ctrl+Space / Alt+Space on Wayland) and create its forwarding uinput keyboard.
+# "uaccess" grants access only to the user of the active local session.
+KERNEL=="uinput", SUBSYSTEM=="misc", TAG+="uaccess", OPTIONS+="static_node=uinput"
+SUBSYSTEM=="input", KERNEL=="event*", ENV{ID_INPUT_KEYBOARD}=="1", TAG+="uaccess"
+SUBSYSTEM=="input", KERNEL=="event*", ENV{ID_INPUT_MOUSE}=="1", TAG+="uaccess"
+SUBSYSTEM=="input", KERNEL=="event*", ENV{ID_INPUT_TOUCHPAD}=="1", TAG+="uaccess"

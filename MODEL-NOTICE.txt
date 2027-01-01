@@ -1,0 +1,11 @@
+Dictate uses NVIDIA Nemotron-Labs Unified ASR 0.6B, downloaded separately.
+Original model: https://huggingface.co/nvidia/nemotron-labs-unified-asr-0.6b
+Terms: OpenMDW 1.1, https://openmdw.ai/license/1-1/
+ONNX export: https://huggingface.co/altunenes/parakeet-rs
+(folder nemotron-labs-unified-asr-0.6b)
+Dictate converts the encoder to INT8 on your computer; that copy is modified.
+Attribution: NVIDIA and altunenes. Model downloads are separate from app code.
+The resources-installed.json records the revision and SHA-256 hashes.
+
+Runtime: https://github.com/altunenes/parakeet-rs (MIT OR Apache-2.0)
+ONNX Runtime: https://github.com/microsoft/onnxruntime (MIT)
