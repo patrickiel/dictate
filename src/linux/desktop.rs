@@ -54,6 +54,7 @@ pub struct Desktop {
 impl Desktop {
     pub fn new(events: mpsc::Sender<Event>, state: &State) -> Result<Self> {
         let instance = single_instance(events.clone())?;
+        exit_with_session(&instance, events.clone())?;
         let runtime = std::env::var_os("XDG_RUNTIME_DIR").map(PathBuf::from);
         let icons = runtime
             .unwrap_or_else(std::env::temp_dir)
@@ -133,6 +134,21 @@ fn single_instance(events: mpsc::Sender<Event>) -> Result<Connection> {
         ),
         Err(error) => Err(error).context("Cannot register Dictate on the session bus"),
     }
+}
+
+/// Quits when the session bus ends. After a crash of GNOME, Dictate could otherwise stay
+/// behind without tray and overlay, hold the keyboard, and not be seen by the instance
+/// that the next session starts.
+fn exit_with_session(connection: &Connection, events: mpsc::Sender<Event>) -> Result<()> {
+    let connection = connection.clone();
+    thread::Builder::new()
+        .name("session".into())
+        .spawn(move || {
+            block_on(connection.closed());
+            let _ = events.send(Event::Exit);
+        })
+        .context("Cannot watch the desktop session")?;
+    Ok(())
 }
 
 /// The panel loads icons from files.
@@ -464,6 +480,33 @@ mod tests {
         assert!(latest.starts_with('…') && latest.ends_with("end"));
         assert!(start.chars().count() <= 48 && latest.chars().count() <= 48);
         assert_eq!(escape("alsa_input"), "alsa__input");
+    }
+
+    #[test]
+    fn dictate_exits_when_the_session_bus_ends() {
+        use std::{
+            io::{BufRead, BufReader},
+            process::{Command, Stdio},
+            time::Duration,
+        };
+        let mut bus = Command::new("dbus-daemon")
+            .args(["--session", "--nofork", "--print-address"])
+            .stdout(Stdio::piped())
+            .spawn()
+            .unwrap();
+        let mut address = String::new();
+        let mut output = BufReader::new(bus.stdout.take().unwrap());
+        output.read_line(&mut address).unwrap();
+        let builder = connection::Builder::address(address.trim());
+        let connection = block_on(builder.build()).unwrap();
+        let (events, incoming) = mpsc::channel();
+        exit_with_session(&connection, events).unwrap();
+        let early = incoming.recv_timeout(Duration::from_millis(300));
+        bus.kill().unwrap();
+        bus.wait().unwrap();
+        assert!(early.is_err(), "quit while the session was running");
+        let event = incoming.recv_timeout(Duration::from_secs(5));
+        assert!(matches!(event, Ok(Event::Exit)));
     }
 
     #[test]
